@@ -28,7 +28,7 @@ if ! grep -qx ARTIFACT_PASSPHRASE <<<"$SECRETS"; then
   openssl rand -hex 32 | gh secret set ARTIFACT_PASSPHRASE
   echo "Secret ARTIFACT_PASSPHRASE set"
 fi
-if ! grep -qxE 'CLAUDE_CODE_OAUTH_TOKEN|ANTHROPIC_API_KEY' <<<"$SECRETS"; then
+if ! grep -qxE 'CLAUDE_CODE_OAUTH_TOKEN|ANTHROPIC_API_KEY|GEMINI_API_KEY' <<<"$SECRETS"; then
   echo
   echo "Claude access. Either:"
   echo "  1) a Claude Pro/Max subscription: run 'claude setup-token' in another terminal and paste the token"
