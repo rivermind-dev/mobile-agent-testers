@@ -10,10 +10,10 @@ on:
     inputs:
       android_personas:
         description: Android personas from personas.json (comma-separated, all = every Android persona, none = skip Android)
-        default: "anna,malik"
+        default: "anna"
       ios_personas:
         description: iOS personas from personas.json (comma-separated, all = every iOS persona, none = skip iOS)
-        default: "clara,jonas"
+        default: "none"
       web_personas:
         description: Web personas from personas.json, a phone's browser on web_url (comma-separated, all = every web persona, none = skip the web)
         default: "none"
@@ -22,13 +22,13 @@ on:
         default: ""
       app_dir:
         description: App folder (where package.json is)
-        default: demo-app
+        default: "."
       app_id:
         description: Android package / iOS bundle id (if a platform uses another id, the one inside its built app is used)
-        default: com.example.tinytodo
+        default: com.rivermind.reader
       framework:
         description: auto, flutter, expo, react-native, capacitor, nativescript, kmp, native or maui
-        default: auto
+        default: native
       android_build:
         description: "Custom Android build command or prebuilt download (optional, then set apk_path)"
         default: ""
@@ -46,7 +46,7 @@ on:
         default: ""
       source_repo:
         description: owner/name of the app repo (empty = this repo)
-        default: ""
+        default: "rivermind-dev/rivermind-reader"
       ref:
         description: Branch, tag or full SHA of the app repo (empty = default branch)
         default: ""
@@ -58,7 +58,7 @@ on:
         default: ""
       model:
         description: "Model: sonnet, opus, haiku (cheapest) or a full Claude id. With llm_base_url, the provider's model name. codex or codex:<model>: Codex CLI instead of Claude Code, on every platform, key in the OPENAI_API_KEY secret. gemini or gemini:<model>: Gemini CLI instead of Claude Code, on every platform, key in the GEMINI_API_KEY secret. opencode:<provider>/<model>: OpenCode, on every platform, key in the LLM_API_KEY secret"
-        default: sonnet
+        default: gemini
       llm_base_url:
         description: "Optional: custom API base URL, key in the LLM_API_KEY secret — an Anthropic-compatible API for Claude Code (OpenRouter, DeepSeek, Kimi, GLM...), or Azure OpenAI / an OpenAI Responses-compatible URL when model is codex:<model>: docs/cheaper-models.md"
         default: ""
