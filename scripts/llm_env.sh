@@ -17,8 +17,7 @@ AGENT_TOOLS="${AGENT_TOOLS:-Bash,Read,Write,Edit}"
 # shellcheck disable=SC2034  # read by the scripts that source this file, not used here
 AGENT_SYSTEM_PROMPT=$(cat "$(dirname "${BASH_SOURCE[0]}")/../SYSTEM_PROMPT.md") \
   || { echo "SYSTEM_PROMPT.md is missing next to scripts/" >&2; return 1; }
-
-# MAX_BUDGET_USD: Claude Code stops an agent that has spent this much. A tester costs $0.13 to $0.56 on Sonnet
+# MAX_BUDGET_USD: Claude Code stops an agent that has spent this much. A tester costs $0.13 to $0.56
 # (docs/runs/), so 3 only stops one that went wrong. 0: no limit. With llm_base_url there is no default,
 # as Claude Code does not know the provider's prices. Codex and Gemini CLI report no cost: LOOP_LIMIT
 # and the 400 turns still stop them.
@@ -26,103 +25,55 @@ AGENT_BUDGET=${MAX_BUDGET_USD:-}
 if [ -z "$AGENT_BUDGET" ] && [ -z "${LLM_BASE_URL:-}" ]; then
   AGENT_BUDGET=3
   # The demo app has two screens: a first run, or a run that scores the testers, must stay cheap
-  case "${APP_ID:-} ${MODEL:-sonnet}" in "com.example.tinytodo sonnet" | "com.example.tinytodo haiku") AGENT_BUDGET=0.40 ;; esac
+  case "${APP_ID:-} ${MODEL:-sonnet}" in "com.example.tinytodo sonnet"|"com.example.tinytodo haiku") AGENT_BUDGET=0.50 ;; esac
 fi
 case "$AGENT_BUDGET" in
   *[!0-9.]* | *.*.* | .) echo "MAX_BUDGET_USD must be an amount in dollars, like 2 or 0.50" >&2; return 1 ;;
 esac
 # shellcheck disable=SC2034  # read by the scripts that source this file
 case "$AGENT_BUDGET" in *[1-9]*) BUDGET_ARGS="--max-budget-usd $AGENT_BUDGET" ;; *) BUDGET_ARGS="" ;; esac
-
-# model codex or codex:<model>: Codex CLI runs the testers instead of Claude Code
-# (scripts/codex_agent.py, with the same command list as Claude), on the OPENAI_API_KEY secret.
-AGENT_CLI=claude
-case "${MODEL:-}" in
-  codex | codex:*)
-    AGENT_CLI=codex
-    CODEX_MODEL=${MODEL#codex}; CODEX_MODEL=${CODEX_MODEL#:}
-    # shellcheck disable=SC2034  # read by the scripts that source this file
-    export AGENT_CLI CODEX_MODEL
-    if [ -n "${LLM_BASE_URL:-}" ]; then
-      if [ -z "${CODEX_MODEL:-}" ]; then
-        echo "llm_base_url is set: write codex:<model>, with the provider's model or deployment name" >&2
-        return 1
-      fi
-      if [ -z "${LLM_API_KEY:-}${CODEX_API_KEY:-}${OPENAI_API_KEY:-}" ]; then
-        echo "llm_base_url is set, but the LLM_API_KEY secret is empty" >&2
-        return 1
-      fi
-      llm_host=${LLM_BASE_URL#*://}; llm_host=${llm_host%%/*}; llm_host=${llm_host%%\?*}
-      echo "Agent: Codex CLI, model ${CODEX_MODEL} through ${llm_host##*@}"
-      return 0
-    fi
-    if [ -z "${CODEX_API_KEY:-}${OPENAI_API_KEY:-}${CODEX_AUTH_FILE:-}" ]; then
-      echo "model ${MODEL} runs Codex CLI, but the OPENAI_API_KEY secret is empty" >&2
-      return 1
-    fi
-    echo "Agent: Codex CLI, model ${CODEX_MODEL:-the default of Codex}"
-    return 0 ;;
-  # model gemini or gemini:<model>: Gemini CLI runs the testers (scripts/gemini_agent.py, with the same
-  # command list as Claude), on the GEMINI_API_KEY secret.
-  gemini | gemini:*)
-    AGENT_CLI=gemini
-    GEMINI_MODEL=${MODEL#gemini}; GEMINI_MODEL=${GEMINI_MODEL#:}
-    # shellcheck disable=SC2034  # read by the scripts that source this file
-    export AGENT_CLI GEMINI_MODEL
-    if [ -n "${LLM_BASE_URL:-}" ]; then
-      echo "model ${MODEL} runs Gemini CLI: leave llm_base_url empty" >&2
-      return 1
-    fi
-    if [ -z "${GEMINI_API_KEY:-}${GOOGLE_API_KEY:-}${GEMINI_AUTH_FILE:-}" ]; then
-      echo "model ${MODEL} runs Gemini CLI, but the GEMINI_API_KEY secret is empty" >&2
-      return 1
-    fi
-    echo "Agent: Gemini CLI, model ${GEMINI_MODEL:-the default of Gemini CLI}"
-    return 0 ;;
-  # model opencode:<provider>/<model>: OpenCode runs the testers (scripts/opencode_agent.py, with the
-  # same command list as Claude), on the LLM_API_KEY secret. A local run with no key uses your OpenCode sign-in.
-  opencode | opencode:*)
-    AGENT_CLI=opencode
-    OPENCODE_MODEL=${MODEL#opencode}; OPENCODE_MODEL=${OPENCODE_MODEL#:}
-    # shellcheck disable=SC2034  # read by the scripts that source this file
-    export AGENT_CLI OPENCODE_MODEL
-    case "$OPENCODE_MODEL" in
-      ?*/?*) ;;
-      *) echo "model ${MODEL} runs OpenCode: write opencode:<provider>/<model>, for example opencode:openrouter/<model>" >&2
-         return 1 ;;
+# MODEL codex[:<model>] runs the agent with the Muse on your ChatGPT plan instead of
+# Claude Code: the codex_auth secret, or OPENAI_API_KEY, is the login (docs/codex.md).
+# MODEL gemini:<model> runs scripts/gemini_agent.py on the free Gemini API instead:
+# the GEMINI_API_KEY secret is the key (docs/gemini.md). Free-only allowlist:
+# only gemini-3.8-flash and gemini-3.5-flash-lite may run. Bare "gemini", any Pro
+# model, and every other (paid or otherwise) model fail closed.
+AGENT_BACKEND=claude
+case "${MODEL:-sonnet}" in
+  codex|codex:*)
+    AGENT_BACKEND=codex
+    export CODEX_MODEL="${MODEL#codex}" CODEX_MODEL="${CODEX_MODEL#:}"
+    ;;
+  gemini:*)
+    _gemini_model="${MODEL#gemini:}"
+    case "$_gemini_model" in
+      gemini-3.8-flash|gemini-3.5-flash-lite) ;;
+      *) echo "Gemini model '$_gemini_model' is not on the free-only Flash allowlist (gemini-3.8-flash, gemini-3.5-flash-lite); refusing" >&2; return 1 ;;
     esac
-    if [ -n "${LLM_BASE_URL:-}" ]; then
-      echo "model ${MODEL} runs OpenCode: leave llm_base_url empty" >&2
-      return 1
-    fi
-    if [ -z "${LLM_API_KEY:-}" ] && [ "${GITHUB_ACTIONS:-}" = true ]; then
-      echo "model ${MODEL} runs OpenCode, but the LLM_API_KEY secret is empty" >&2
-      return 1
-    fi
-    echo "Agent: OpenCode, model ${OPENCODE_MODEL}"
-    return 0 ;;
+    if [ -z "${GEMINI_API_KEY:-}" ]; then echo "MODEL is $MODEL but the GEMINI_API_KEY secret is not set (docs/gemini.md)" >&2; return 1; fi
+    AGENT_BACKEND=gemini
+    export GEMINI_MODEL="$_gemini_model"
+    ;;
+  gemini)
+    echo "Bare MODEL 'gemini' is not allowed; pin an allowlisted Flash model, e.g. gemini:gemini-3.8-flash" >&2; return 1
+    ;;
 esac
-export AGENT_CLI
-
-if [ -n "${LLM_BASE_URL:-}" ]; then
-  if [ -z "${LLM_API_KEY:-}" ]; then
-    echo "llm_base_url is set, but the LLM_API_KEY secret is empty" >&2
-    return 1
-  fi
-  case "${MODEL:-}" in
-    "" | sonnet | opus | haiku | default)
-      echo "llm_base_url is set: put the provider's model name in the model input, not '${MODEL:-}'" >&2
-      return 1 ;;
-  esac
-  export ANTHROPIC_BASE_URL="${LLM_BASE_URL%/}" ANTHROPIC_AUTH_TOKEN="$LLM_API_KEY" ANTHROPIC_API_KEY=""
-  unset CLAUDE_CODE_OAUTH_TOKEN
-  # Claude Code also sends small background requests (titles, summaries) to its
-  # "haiku" slot: the provider only knows MODEL, so every slot uses it
-  for v in ANTHROPIC_MODEL ANTHROPIC_DEFAULT_OPUS_MODEL ANTHROPIC_DEFAULT_SONNET_MODEL \
-           ANTHROPIC_DEFAULT_HAIKU_MODEL CLAUDE_CODE_SUBAGENT_MODEL; do
-    export "$v=$MODEL"
-  done
-  export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 API_TIMEOUT_MS="${API_TIMEOUT_MS:-600000}"
-  llm_host=${LLM_BASE_URL#*://}; llm_host=${llm_host%%/*}
-  echo "Model $MODEL through ${llm_host##*@}"
+export AGENT_BACKEND
+# For the Gemini backend the bare model name is what the API takes; gemini_agent.py
+# reads GEMINI_MODEL, and report.py records MODEL as given.
+if [ -z "${LLM_BASE_URL:-}" ] && [ "$AGENT_BACKEND" = claude ]; then
+  : # Claude subscription (or ANTHROPIC_API_KEY): nothing to set
+elif [ -z "${LLM_BASE_URL:-}" ]; then
+  : # Codex / Gemini carry their own login, set up above
+else
+  if [ -z "${LLM_API_KEY:-}" ]; then echo "llm_base_url is set but the LLM_API_KEY secret is not" >&2; return 1; fi
+  export ANTHROPIC_BASE_URL="$LLM_BASE_URL" ANTHROPIC_AUTH_TOKEN="$LLM_API_KEY"
+  # Claude Code needs an API key variable set to use a third-party endpoint
+  export ANTHROPIC_API_KEY="$LLM_API_KEY"
+  # The endpoint may not know Claude's model names: pin every tier to MODEL
+  export ANTHROPIC_MODEL="${MODEL:-sonnet}" ANTHROPIC_SMALL_FAST_MODEL="${MODEL:-sonnet}"
+  export ANTHROPIC_DEFAULT_SONNET_MODEL="${MODEL:-sonnet}" ANTHROPIC_DEFAULT_HAIKU_MODEL="${MODEL:-sonnet}"
+  export ANTHROPIC_DEFAULT_OPUS_MODEL="${MODEL:-sonnet}"
+  # Claude Code 2.x: skip the login / onboarding flow for headless runs
+  export CLAUDE_CODE_SKIP_ONBOARDING=1
 fi
