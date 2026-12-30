@@ -39,7 +39,7 @@ if ($secrets -notcontains "ARTIFACT_PASSPHRASE") {
   Remove-Variable passphrase
   Write-Host "Secret ARTIFACT_PASSPHRASE set"
 }
-if (($secrets -notcontains "CLAUDE_CODE_OAUTH_TOKEN") -and ($secrets -notcontains "ANTHROPIC_API_KEY")) {
+if (($secrets -notcontains "CLAUDE_CODE_OAUTH_TOKEN") -and ($secrets -notcontains "ANTHROPIC_API_KEY") -and ($secrets -notcontains "GEMINI_API_KEY")) {
   Write-Host ""
   Write-Host "Claude access. Either:"
   Write-Host "  1) a Claude Pro/Max subscription: run 'claude setup-token' in another terminal and paste the token"
