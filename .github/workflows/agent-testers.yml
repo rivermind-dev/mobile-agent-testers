@@ -46,7 +46,7 @@ on:
         default: ""
       source_repo:
         description: owner/name of the app repo (empty = this repo)
-        default: "rivermind-dev/rivermind-reader"
+        default: ""
       ref:
         description: Branch, tag or full SHA of the app repo (empty = default branch)
         default: ""
