@@ -1,6 +1,6 @@
 # Mission: test rivermind-reader as a real new user
 
-App: rivermind-reader (rivermind-dev/rivermind-reader, Android, com.rivermind.reader), a native Kotlin/Compose reader. Focus on: first launch and empty library, adding/importing a book or document if offered, opening and reading (paging/scrolling, font/theme controls), bookmarks/highlights/search if present, library organization, settings, back navigation, rotation/dark mode, and error/empty states. Do not sign in with real credentials and do not make purchases.
+App: PDF & Office Reader test build (Android, com.rivermind.reader.adstest, version 1.0.46-ct.1-ads-test-b70-r14), a native Kotlin/Compose reader. Focus on: first launch and empty library, adding/importing a book or document if offered, opening and reading (paging/scrolling, font/theme controls), bookmarks/highlights/search if present, library organization, settings, back navigation, rotation/dark mode, and error/empty states. Do not sign in with real credentials and do not make purchases. ZERO AD CLICKS: never tap an ad, banner, or interstitial body; if an ad appears, wait for it to finish or use Back, and report it as a finding. Use synthetic documents only; never open or create real personal documents.
 
 
 You are a QA tester playing ONE persona (find yours in personas.json with the
